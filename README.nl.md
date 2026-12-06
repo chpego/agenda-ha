@@ -61,7 +61,7 @@ Assistant in het Nederlands staat.
   verschuiving, niet voor of uiterlijk op een gekozen tijd.
 - Voorwaarden op entiteiten: een gebeurtenis neemt het alleen over zolang er bijvoorbeeld iemand
   thuis is, een raam dicht is of de buitentemperatuur onder 5 °C ligt; allemaal, of minstens één
-  ervan.
+  ervan. Een agenda kan eigen voorwaarden hebben, die elke gebeurtenis ervan bovenop de hare krijgt.
 - Een instelwaarde of een waarde kan een entiteit volgen, bijvoorbeeld een `input_number` of een
   template-sensor: verander die, en elke gebeurtenis die haar volgt, verandert mee. De waarde van de
   gebeurtenis geldt zolang de entiteit er geen heeft.
@@ -292,6 +292,10 @@ De week tekent een gebeurtenis waarvan de voorwaarden nu niet kloppen bleek en d
 een dag die een agenda weghaalt: met één gebeurtenis per modus op hetzelfde moment verschijnt alleen
 die van de huidige modus. Komende dagen worden getekend alsof de voorwaarden hun huidige toestand
 houden.
+
+Voorwaarden in de instellingen van een agenda gelden voor al haar gebeurtenissen, bovenop hun eigen:
+een vakantiemodus die een voerautomaat stopt, zonder hem bij elke maaltijd te herhalen. Zolang ze
+niet kloppen, neemt geen gebeurtenis van de agenda het over en geldt de standaardtoestand.
 
 ## Een waarde die een entiteit volgt
 

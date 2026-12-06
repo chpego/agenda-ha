@@ -230,6 +230,9 @@ SETTINGS_SCHEMA = vol.Schema(
         ),
         vol.Optional("temperature_sensor"): vol.Any(None, cv.entity_domain("sensor")),
         vol.Optional("all_day_header"): bool,
+        # on top of each event's own
+        vol.Optional("conditions"): [CONDITION_SCHEMA],
+        vol.Optional("conditions_match"): vol.In(["all", "any"]),
     }
 )
 

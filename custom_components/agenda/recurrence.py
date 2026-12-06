@@ -289,7 +289,8 @@ def condition_met(cond: Mapping[str, Any], state: str | None) -> bool:
 
 
 def conditions_met(event: Mapping[str, Any], state_of: Callable[[str], str | None]) -> bool:
-    """Whether an event's entity conditions hold: all of them, or at least one with match any."""
+    """Whether the entity conditions of an event, or of an agenda's settings, hold: all of
+    them, or at least one with match any."""
     conds = event.get("conditions") or []
     if not conds:
         return True

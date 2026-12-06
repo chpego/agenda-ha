@@ -61,7 +61,7 @@ auf Deutsch eingestellt ist.
   Versatz, nicht vor oder spätestens zu einer bestimmten Uhrzeit.
 - Bedingungen auf Entitäten: ein Termin übernimmt nur, solange zum Beispiel jemand zu Hause ist,
   ein Fenster geschlossen ist oder die Außentemperatur unter 5 °C liegt; alle, oder mindestens eine
-  davon.
+  davon. Eine Agenda kann eigene haben, die jeder ihrer Termine zusätzlich zu seinen bekommt.
 - Ein Sollwert oder ein Wert kann einer Entität folgen, zum Beispiel einem `input_number` oder
   einem Template-Sensor: ändert man sie, ändert sich jeder Termin mit, der ihr folgt. Der Wert des
   Termins gilt, solange die Entität keinen hat.
@@ -290,6 +290,11 @@ Die Woche zeichnet einen Termin, dessen Bedingungen gerade nicht erfüllt sind, 
 durchgestrichen, wie einen Tag, den ein Kalender entfernt: mit einem Termin pro Modus zur selben
 Zeit erscheint nur der des aktuellen Modus. Kommende Tage werden gezeichnet, als behielten die
 Bedingungen ihren jetzigen Zustand.
+
+Bedingungen in den Einstellungen einer Agenda gelten für alle ihre Termine, zusätzlich zu den
+eigenen: ein Urlaubsmodus, der einen Futterautomaten anhält, ohne ihn bei jeder Mahlzeit zu
+wiederholen. Solange sie nicht erfüllt sind, übernimmt kein Termin der Agenda, und es gilt der
+Standardzustand.
 
 ## Ein Wert, der einer Entität folgt
 

@@ -51,12 +51,19 @@ def in_state(state: MutableMapping[str, Any] | None, old: str, new: str) -> bool
     return False
 
 
-def in_event(event: MutableMapping[str, Any], old: str, new: str) -> bool:
-    changed = in_state(event.get("state"), old, new)
-    for condition in event.get("conditions") or []:
+def in_conditions(holder: MutableMapping[str, Any], old: str, new: str) -> bool:
+    """The entity conditions of an event, or of an agenda."""
+    changed = False
+    for condition in holder.get("conditions") or []:
         if condition.get("entity_id") == old:
             condition["entity_id"] = new
             changed = True
+    return changed
+
+
+def in_event(event: MutableMapping[str, Any], old: str, new: str) -> bool:
+    changed = in_state(event.get("state"), old, new)
+    changed |= in_conditions(event, old, new)
     repeat = event.get("repeat") or {}
     for key in ("calendars", "except_calendars"):
         if old in (repeat.get(key) or []):
@@ -77,4 +84,5 @@ def in_settings(settings: MutableMapping[str, Any], old: str, new: str) -> bool:
         changed = True
     for key in ("default_state", "away_state"):
         changed |= in_state(settings.get(key), old, new)
+    changed |= in_conditions(settings, old, new)
     return changed

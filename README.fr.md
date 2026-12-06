@@ -66,7 +66,8 @@ Les captures sont en anglais ; l'interface s'affiche en français si Home Assist
   pas avant ou au plus tard à une heure donnée.
 - Des conditions sur des entités : un événement ne prend la main que si, par exemple, quelqu'un
   est à la maison, une fenêtre est fermée ou la température extérieure est sous 5 °C ; toutes, ou
-  au moins l'une d'elles.
+  au moins l'une d'elles. Un agenda peut avoir les siennes, que chacun de ses événements reçoit en
+  plus des siennes.
 - Une consigne ou une valeur peut suivre une entité, un `input_number` ou un capteur modèle par
   exemple : on la change, et chaque événement qui la suit change avec elle. La valeur de
   l'événement reste en secours tant que l'entité n'en a pas.
@@ -309,6 +310,11 @@ La semaine dessine en pâle et barré un événement dont les conditions ne sont
 moment, comme un jour écarté par un calendrier : avec un événement par mode à la même heure, seul
 celui du mode en cours apparaît. Les jours à venir sont dessinés comme si les conditions gardaient
 leur état actuel.
+
+Les conditions posées dans les réglages d'un agenda valent pour tous ses événements, en plus des
+leurs : un mode vacances qui arrête un distributeur de croquettes, sans le répéter à chaque repas.
+Tant qu'elles ne sont pas remplies, aucun événement de l'agenda ne prend la main et l'état par
+défaut s'applique.
 
 ## Une valeur qui suit une entité
 

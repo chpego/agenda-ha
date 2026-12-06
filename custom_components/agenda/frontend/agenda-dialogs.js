@@ -31,6 +31,7 @@ const minutesOf = (hhmm) => wm(`2000-01-01T${hhmm}`) - wm("2000-01-01T00:00");
 const kinds = await import(`./agenda-kinds.js${V}`);
 const { PREHEAT_STYLES, preheatSection, preheatSettings } = await import(`./agenda-preheat.js${V}`);
 const { sharedFields } = await import(`./agenda-shared.js${V}`);
+const conds = await import(`./agenda-conditions.js${V}`);
 
 export class Dialog {
   constructor(host, { title, wide = false }) {
@@ -306,12 +307,7 @@ export function eventEditor(host, opts) {
   const admin = Boolean(hass.user?.is_admin);
   ev.start_sun = ev.start_sun || null;
   ev.end_sun = ev.end_sun || null;
-  // conditions as the form edits them: an operator and a value
-  ev.conditions = (ev.conditions || []).map((c) => {
-    const op = c.above != null ? "above" : c.below != null ? "below" : c.not ? "not" : "is";
-    return { entity_id: c.entity_id, op, value: String(c.above ?? c.below ?? c.state ?? "") };
-  });
-  ev.conditions_match = ev.conditions_match || "all";
+  ev.conditions = conds.formConditions(ev.conditions);
   // sunrise and sunset of the dates shown, from the server
   const sunTimes = new Map();
   const sunAllowed = () => !ev.all_day && st.scope === "series";
@@ -722,68 +718,15 @@ export function eventEditor(host, opts) {
         .forEach((s) => s.addEventListener("change", () => (cal[`${s.dataset.calMatch}_match`] = s.value)));
     },
     conditions() {
-      const sec = dlg.$('[data-sec="conditions"]');
-      const rows = ev.conditions
-        .map((c, i) => {
-          const current = hass.states[c.entity_id];
-          const states = new Set(
-            [current?.state, ...(current?.attributes?.options || []), "on", "off", "home", "not_home"].filter(Boolean),
-          );
-          return `<div class="row tight cond" data-cond="${i}">
-            <input class="inp grow" list="agenda-entities" data-c="entity_id" value="${esc(c.entity_id || "")}" placeholder="${esc(T.cond_entity)}">
-            <select class="inp" data-c="op">${[
-              ["is", T.cond_is],
-              ["not", T.cond_is_not],
-              ["above", T.cond_above],
-              ["below", T.cond_below],
-            ]
-              .map(([v, text]) => `<option value="${v}" ${c.op === v ? "selected" : ""}>${esc(text)}</option>`)
-              .join("")}</select>
-            ${
-              c.op === "above" || c.op === "below"
-                ? `<input class="inp num" type="number" step="any" data-c="value" value="${esc(c.value)}">`
-                : `<input class="inp" list="agenda-states-${i}" data-c="value" value="${esc(c.value)}" placeholder="${esc(T.state)}">`
-            }
-            <datalist id="agenda-states-${i}">${[...states].map((s) => `<option value="${esc(s)}"></option>`).join("")}</datalist>
-            <button class="ic" data-cond-rm="${i}" title="${esc(T.delete)}"><ha-icon icon="mdi:close"></ha-icon></button>
-          </div>`;
-        })
-        .join("");
-      const entities = Object.keys(hass.states).sort();
-      const match =
-        ev.conditions.length > 1
-          ? `<select class="inp" data-cmatch>${["all", "any"]
-              .map(
-                (v) =>
-                  `<option value="${v}" ${ev.conditions_match === v ? "selected" : ""}>${esc(v === "all" ? T.cond_all : T.cond_any)}</option>`,
-              )
-              .join("")}</select>`
-          : "";
-      sec.innerHTML = `<p class="hint">${esc(T.conditions_hint)}</p>${match}${rows}
-        <datalist id="agenda-entities">${entities.map((e) => `<option value="${esc(e)}">${esc(friendlyName(hass, e))}</option>`).join("")}</datalist>
-        <button class="btn flat" data-cond-add><ha-icon icon="mdi:plus"></ha-icon>${esc(T.add_condition)}</button>`;
-      dlg.$("[data-ccount]").textContent = ev.conditions.length ? ` · ${ev.conditions.length}` : "";
-      sec.querySelectorAll("[data-cond]").forEach((row) => {
-        const i = Number(row.dataset.cond);
-        row.querySelectorAll("[data-c]").forEach((inp) =>
-          inp.addEventListener("change", () => {
-            const key = inp.dataset.c;
-            ev.conditions[i][key] = inp.value.trim();
-            // a number or a state: the value field changes with the operator
-            if (key === "entity_id" || key === "op") sections.conditions();
-          }),
-        );
-      });
-      sec.querySelector("[data-cmatch]")?.addEventListener("change", (x) => (ev.conditions_match = x.target.value));
-      sec.querySelectorAll("[data-cond-rm]").forEach((b) =>
-        b.addEventListener("click", () => {
-          ev.conditions.splice(Number(b.dataset.condRm), 1);
-          sections.conditions();
-        }),
-      );
-      sec.querySelector("[data-cond-add]").addEventListener("click", () => {
-        ev.conditions.push({ entity_id: "", op: "is", value: "" });
-        sections.conditions();
+      // those of the agenda come on top: said here, as they leave the event aside too
+      const own = agenda.settings.conditions?.length || 0;
+      const note = own ? `<p class="hint" data-agenda-conds>${esc(T.agenda_conditions_note(own))}</p>` : "";
+      conds.conditionsEditor(dlg.$('[data-sec="conditions"]'), {
+        hass,
+        T,
+        model: ev,
+        hint: `<p class="hint">${esc(T.conditions_hint)}</p>${note}`,
+        onRender: (n) => (dlg.$("[data-ccount]").textContent = n ? ` · ${n}` : ""),
       });
     },
     icon: () => kinds.iconPicker(dlg.$("[data-icon]"), ev, agenda, T),
@@ -820,6 +763,7 @@ export function eventEditor(host, opts) {
     dlg.$(".dlg-agenda").outerHTML = agendaChip();
     ev.state = kinds.hasStates(agenda) ? kinds.draftState(hass, agenda) : null;
     sections.state();
+    sections.conditions();
   });
   dlg.$("[data-scope-bar]")?.addEventListener("click", (x) => {
     const b = x.target.closest("[data-scope]");
@@ -863,17 +807,7 @@ export function eventEditor(host, opts) {
       out.start_sun = null;
       out.end_sun = null;
     }
-    out.conditions = ev.conditions
-      .filter((c) => c.entity_id && c.value !== "")
-      .map((c) =>
-        c.op === "above" || c.op === "below"
-          ? { entity_id: c.entity_id, [c.op]: Number(c.value) }
-          : { entity_id: c.entity_id, state: c.value, not: c.op === "not" },
-      )
-      .filter((c) => c.state != null || Number.isFinite(c.above ?? c.below));
-    // "all" is the default, written only otherwise so that older versions still read the event
-    if (out.conditions.length > 1 && ev.conditions_match === "any") out.conditions_match = "any";
-    else delete out.conditions_match;
+    conds.putConditions(out, ev);
     if (out.repeat.freq === "weekly" && !out.repeat.weekdays.length) out.repeat.weekdays = [weekday(wm(out.start))];
     if (out.repeat.freq !== "weekly") out.repeat.weekdays = [];
     if (out.repeat.freq !== "monthly") out.repeat.monthly = "day";
@@ -1016,6 +950,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
   let filter = "";
   cfg.follow_absence = cfg.follow_absence !== false;
   cfg.away_state = cfg.away_state ?? null;
+  cfg.conditions = conds.formConditions(cfg.conditions);
   const dlg = new Dialog(host, { title: `${T.settings} · ${agenda.name}`, wide: true });
 
   const body = `<label class="fld"><span>${esc(T.name)}</span><input class="inp" data-name value="${esc(name)}"></label>
@@ -1037,6 +972,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
       <p class="hint">${esc(T.manual_hold_hint)}</p></label>
     <section data-sec="preheat"></section>
     <section data-sec="absence"></section>
+    <details class="more" ${cfg.conditions.length ? "open" : ""}><summary>${esc(T.agenda_conditions)}<span data-ccount></span></summary><div data-sec="conditions"></div></details>
     <details class="more"><summary>${esc(T.holidays_title)}</summary><div class="shared-f" data-sec="holidays"></div></details>`;
   const footer = `<button class="btn danger flat" data-del>${esc(T.delete)}</button>
     <button class="btn flat" data-dup>${esc(T.duplicate)}</button>
@@ -1203,6 +1139,14 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
           rerender: sections.absence,
         });
     },
+    conditions: () =>
+      conds.conditionsEditor(dlg.$('[data-sec="conditions"]'), {
+        hass,
+        T,
+        model: cfg,
+        hint: `<p class="hint">${esc(T.agenda_conditions_hint)}</p>`,
+        onRender: (n) => (dlg.$("[data-ccount]").textContent = n ? ` · ${n}` : ""),
+      }),
   };
   Object.values(sections).forEach((fn) => fn());
   const common = sharedFields(dlg.$('[data-sec="holidays"]'), { hass, T, shared, ws });
@@ -1232,6 +1176,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
         away_state: cfg.kind === "none" ? null : (cfg.away_state ?? null),
         all_day_header: !!cfg.all_day_header,
         ...preheatSettings(cfg),
+        ...conds.putConditions({}, cfg),
       },
     });
     await common.save();
@@ -1411,5 +1356,10 @@ export const DIALOG_STYLES = `
   @media (max-width: 600px) {
     .dlg-back { padding: 0; align-items: flex-end; }
     .dlg, .dlg.wide { width: 100%; border-radius: 18px 18px 0 0; max-height: 92vh; }
+    /* a condition on two lines: the entity, then how it compares */
+    .row.tight.cond { flex-wrap: wrap; }
+    .cond .grow { flex: 1 1 100%; }
+    .cond select.inp { min-width: 0; }
+    .cond input.inp:not(.grow) { flex: 1; min-width: 0; max-width: none; }
   }
 `;

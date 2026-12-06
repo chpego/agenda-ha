@@ -59,7 +59,8 @@ agenda goes back to its default state.
 - The start or the end of an event can follow sunrise or sunset, with an offset, not before or at
   the latest at a given time.
 - Conditions on entities: an event takes charge only while, for instance, someone is home, a
-  window is closed or the outdoor temperature is below 5 °C; all of them, or at least one.
+  window is closed or the outdoor temperature is below 5 °C; all of them, or at least one. An
+  agenda can have its own, which every event of the agenda gets on top of its own.
 - A setpoint or a value can follow an entity, an `input_number` or a template sensor for instance:
   change it, and every event that follows it changes with it. The event's own value stays for when
   the entity has none.
@@ -286,6 +287,10 @@ minutes, restarts included, so a sensor that drops out briefly changes nothing.
 The week draws an event whose conditions do not hold right now faded and struck through, as it
 does for a day a calendar removes: with one event per mode at the same time, only the one of the
 current mode shows. Days to come are drawn as if the conditions kept their current state.
+
+Conditions set in an agenda's settings apply to all its events, on top of each event's own: a
+vacation mode that stops a pet feeder, without repeating it on every meal. While they do not hold,
+no event of the agenda takes charge and the default state applies.
 
 ## A value that follows an entity
 

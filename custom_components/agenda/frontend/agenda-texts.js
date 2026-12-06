@@ -321,6 +321,11 @@ export const TEXTS = {
     cond_is_not: "n'est pas",
     add_condition: "Ajouter une condition",
     n_conditions: (n) => (n === 1 ? "1 condition" : `${n} conditions`),
+    agenda_conditions: "Conditions de l'agenda",
+    agenda_conditions_hint:
+      "Elles s'ajoutent à celles de chaque événement de l'agenda. Tant qu'elles ne sont pas remplies, aucun événement ne prend la main : l'état Hors événement s'applique.",
+    agenda_conditions_note: (n) =>
+      `L'agenda ajoute ${n === 1 ? "1 condition" : `${n} conditions`} à tous ses événements, dans ses réglages.`,
     absence: "Absence",
     absence_title: "Mode absence",
     absence_hint:
@@ -645,6 +650,11 @@ export const TEXTS = {
     cond_is_not: "is not",
     add_condition: "Add a condition",
     n_conditions: (n) => (n === 1 ? "1 condition" : `${n} conditions`),
+    agenda_conditions: "Agenda conditions",
+    agenda_conditions_hint:
+      "They come on top of those of each event of the agenda. While they do not hold, no event takes charge: the state Outside events applies.",
+    agenda_conditions_note: (n) =>
+      `The agenda adds ${n === 1 ? "1 condition" : `${n} conditions`} to all its events, in its settings.`,
     absence: "Away",
     absence_title: "Absence mode",
     absence_hint: "Agendas that follow the absence mode keep their away state and run no action until it ends.",
@@ -983,6 +993,11 @@ export const TEXTS = {
     cond_is_not: "ist nicht",
     add_condition: "Bedingung hinzufügen",
     n_conditions: (n) => (n === 1 ? "1 Bedingung" : `${n} Bedingungen`),
+    agenda_conditions: "Bedingungen der Agenda",
+    agenda_conditions_hint:
+      "Sie kommen zu denen jedes Termins der Agenda hinzu. Solange sie nicht erfüllt sind, übernimmt kein Termin: Es gilt der Zustand Außerhalb der Termine.",
+    agenda_conditions_note: (n) =>
+      `Die Agenda gibt allen ihren Terminen ${n === 1 ? "1 Bedingung" : `${n} Bedingungen`} dazu, in ihren Einstellungen.`,
     absence: "Abwesend",
     absence_title: "Abwesenheitsmodus",
     absence_hint:
@@ -1323,6 +1338,11 @@ export const TEXTS = {
     cond_is_not: "is niet",
     add_condition: "Voorwaarde toevoegen",
     n_conditions: (n) => (n === 1 ? "1 voorwaarde" : `${n} voorwaarden`),
+    agenda_conditions: "Voorwaarden van de agenda",
+    agenda_conditions_hint:
+      "Ze komen bij die van elke gebeurtenis van de agenda. Zolang ze niet kloppen, neemt geen gebeurtenis het over: de toestand Buiten gebeurtenissen geldt.",
+    agenda_conditions_note: (n) =>
+      `De agenda geeft al haar gebeurtenissen ${n === 1 ? "1 voorwaarde" : `${n} voorwaarden`} mee, in haar instellingen.`,
     absence: "Afwezig",
     absence_title: "Afwezigheidsmodus",
     absence_hint:

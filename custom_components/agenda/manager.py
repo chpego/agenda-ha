@@ -291,8 +291,11 @@ class Agenda:
         return recurrence.active_at(self.events, self.tz, at or dt_util.utcnow(), self.context())
 
     def conditions_hold(self, event: dict[str, Any]) -> bool:
-        """Whether the event's entity conditions hold now."""
-        return recurrence.conditions_met(event, self._condition_state)
+        """Whether the event's entity conditions hold now, and those of the agenda, which
+        every event has on top of its own."""
+        return recurrence.conditions_met(self.settings, self._condition_state) and recurrence.conditions_met(
+            event, self._condition_state
+        )
 
     def _condition_state(self, entity_id: str) -> str | None:
         """State of a condition entity. Unavailable or unknown, it keeps its last state for a
@@ -905,6 +908,14 @@ class Agenda:
             if key in settings and settings[key] == off:
                 del settings[key]
                 self.settings.pop(key, None)
+        if "conditions" in settings:
+            # none, and "all", are not stored either
+            if not settings["conditions"]:
+                del settings["conditions"]
+                self.settings.pop("conditions", None)
+            if settings.get("conditions_match") != "any" or len(self.settings.get("conditions") or []) < 2:
+                settings.pop("conditions_match", None)
+                self.settings.pop("conditions_match", None)
         if settings.get("manual_hold") == MANUAL_NEXT_CHANGE:
             # the default is not stored: older versions refuse unknown settings
             del settings["manual_hold"]
@@ -987,7 +998,8 @@ class Agenda:
         self._notify()
 
     def condition_entities(self) -> set[str]:
-        return {cond["entity_id"] for event in self.events for cond in event.get("conditions") or []}
+        holders = [self.settings, *self.events]
+        return {cond["entity_id"] for holder in holders for cond in holder.get("conditions") or []}
 
     def source_entities(self) -> set[str]:
         """The entities a setpoint or a value follows."""
