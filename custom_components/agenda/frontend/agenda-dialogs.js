@@ -458,6 +458,8 @@ export function eventEditor(host, opts) {
   // sections re-render independently
   let whenRefreshPending = false;
   let whenPointerDown = false;
+  let whenRendering = false;
+  let whenAgain = false;
   const sections = {
     state() {
       const sec = dlg.$('[data-sec="state"]');
@@ -478,6 +480,11 @@ export function eventEditor(host, opts) {
       });
     },
     when() {
+      // Chrome blurs a focused date or time field while innerHTML removes it, and its change lands back here
+      if (whenRendering) {
+        whenAgain = true;
+        return;
+      }
       const sec = dlg.$('[data-sec="when"]');
       const root = sec.getRootNode();
       if (
@@ -523,7 +530,7 @@ export function eventEditor(host, opts) {
           : "";
         return `<div class="fld sm bound"><span>${label}</span><div class="row tight">${choice}${input}</div>${info}${limits}</div>`;
       };
-      sec.innerHTML = `<div class="fld"><span>${esc(T.when)}</span>
+      const html = `<div class="fld"><span>${esc(T.when)}</span>
         <label class="tgl"><input type="checkbox" data-allday ${ev.all_day ? "checked" : ""}><span></span>${esc(T.all_day)}</label>
         ${
           ev.all_day
@@ -534,6 +541,17 @@ export function eventEditor(host, opts) {
                <div class="row bounds">${bound("start", esc(T.start))}
                ${bound("end", `${esc(T.end)}${nextDay ? ` <em>(${esc(T.next_day)})</em>` : ""}`)}</div>`
         }</div>`;
+      whenRendering = true;
+      try {
+        sec.innerHTML = html;
+      } finally {
+        whenRendering = false;
+      }
+      if (whenAgain) {
+        // the field it came from is gone: show what it changed
+        whenAgain = false;
+        queueMicrotask(sections.when);
+      }
       sec.querySelector("[data-allday]").addEventListener("change", (x) => {
         ev.all_day = x.target.checked;
         sections.when();
