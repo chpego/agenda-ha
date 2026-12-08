@@ -458,6 +458,40 @@ export function draftState(hass, agenda) {
   }
 }
 
+/** The state of an event brought from another agenda: its own as far as the devices here take it, else a first one. */
+export function carriedState(hass, agenda, st) {
+  if (!st || !hasStates(agenda)) return null;
+  const first = draftState(hass, agenda);
+  // no device to ask: whatever the type takes
+  const free = !states(hass, agenda).length;
+  switch (kindOf(agenda)) {
+    case "climate": {
+      if (st.type === "off") return canTurnOff(hass, agenda) ? st : first;
+      if (!["temperature", "preset", "mode"].includes(st.type)) return first;
+      if (free) return st;
+      if (st.type === "preset" && !availablePresets(hass, agenda).includes(st.preset)) return first;
+      const known = { hvac_mode: climateModes(hass, agenda) };
+      for (const [key, attr] of CLIMATE_SETTINGS) known[key] = common(hass, agenda, attr);
+      const out = { ...st };
+      for (const key of CLIMATE_KEYS) if (out[key] != null && !known[key].includes(out[key])) delete out[key];
+      return out.type === "mode" && !out.hvac_mode ? first : out;
+    }
+    case "on_off":
+      if (st.type === "off") return st;
+      if (st.type !== "on") return first;
+      return free || linked(agenda).some((id) => domain(id) === "light") ? st : first;
+    case "cover":
+      return st.type === "position" && ([0, 100].includes(st.position) || canPosition(hass, agenda)) ? st : first;
+    case "select":
+      return st.type === "option" && (free || commonOptions(hass, agenda).includes(st.option)) ? st : first;
+    default: {
+      if (st.type !== "value") return first;
+      const { min, max } = numberRange(hass, agenda);
+      return free ? st : { ...st, value: Math.min(max, Math.max(min, st.value)) };
+    }
+  }
+}
+
 /** The state outside events of an agenda just given this kind: what an event switched on goes off after it. */
 export const defaultOf = (kind) => (kind === "on_off" ? { type: "off" } : null);
 

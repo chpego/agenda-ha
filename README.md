@@ -47,6 +47,8 @@ agenda goes back to its default state.
   views use the same titles; on a phone, a chip per group shows it alone.
 - Duplicate, in the settings of an agenda, makes a copy of it: same settings, same events, without
   the devices, to pick next.
+- An event can go to another agenda: pick that agenda at the top of the event's editor, then Save
+  moves the event there, or Duplicate copies it.
 - Other calendars of Home Assistant (school holidays, a family calendar...) can be ticked in the
   same column and show hatched in the week, month and house views, for information only.
 - An event can last several days, from one date and time to another, repeated or not. Its

@@ -48,6 +48,8 @@ auf Deutsch eingestellt ist.
   um sie zu verbreitern, und auch das merkt sich jeder Browser.
 - Duplizieren, in den Einstellungen einer Agenda, legt eine Kopie an: gleiche Einstellungen, gleiche
   Termine, ohne die Geräte, die danach gewählt werden.
+- Ein Termin kann in eine andere Agenda wechseln: oben im Editor des Termins die andere Agenda
+  wählen, dann verschiebt Speichern ihn dorthin, und Duplizieren kopiert ihn.
 - Andere Kalender von Home Assistant (Schulferien, ein Familienkalender...) lassen sich in derselben
   Spalte ankreuzen und erscheinen schraffiert in Woche, Monat und Haus, nur zur Information.
 - Ein Termin kann mehrere Tage dauern, von einem Datum und einer Uhrzeit bis zu anderen, wiederholt

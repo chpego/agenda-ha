@@ -53,6 +53,8 @@ Les captures sont en anglais ; l'interface s'affiche en français si Home Assist
   Liste reprennent ces titres ; sur un téléphone, une pastille par groupe l'affiche seul.
 - Dupliquer, dans les réglages d'un agenda, en fait une copie : mêmes réglages, mêmes événements,
   sans les appareils, à choisir ensuite.
+- Un événement peut changer d'agenda : choisir l'autre agenda en haut de l'éditeur de l'événement,
+  puis Enregistrer l'y déplace, ou Dupliquer l'y copie.
 - Les autres calendriers de Home Assistant (vacances scolaires, calendrier familial...) se cochent
   dans la même colonne et s'affichent hachurés en semaine, mois et maison, pour information.
 - Un événement peut durer plusieurs jours, d'une date et d'une heure à d'autres, répété ou non.

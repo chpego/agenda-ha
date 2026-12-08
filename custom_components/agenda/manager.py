@@ -873,15 +873,47 @@ class Agenda:
             replacement["repeat"] = {"freq": recurrence.FREQ_NONE}
             await self.async_validate_event(replacement)
         before, _ = self.desired()
+        self._exclude(series, day)
+        if replacement is not None:
+            self.events.append(replacement)
+        await self._async_changed(before)
+        return replacement
+
+    @staticmethod
+    def _exclude(series: dict[str, Any], day: str) -> None:
         repeat = series.setdefault("repeat", {})
         excluded = set(repeat.get("exclude") or [])
         excluded.add(day)
         repeat["exclude"] = sorted(excluded)
         repeat["include"] = [d for d in repeat.get("include") or [] if d != day]
-        if replacement is not None:
-            self.events.append(replacement)
-        await self._async_changed(before)
-        return replacement
+
+    async def async_move_event(
+        self, event_id: str, target: Agenda, event: dict[str, Any], day: str | None = None
+    ) -> dict[str, Any]:
+        """Hand an event, or one day of a series, over to another agenda."""
+        if target is self:
+            raise HomeAssistantError("the event is already in this agenda")
+        # a new id: the copy of an agenda has the ids of the original
+        event = dict(event, id=uuid.uuid4().hex[:12])
+        if day is not None:
+            date.fromisoformat(day)
+            event["repeat"] = {"freq": recurrence.FREQ_NONE}
+        await target.async_validate_event(event)
+        stored = self.event(event_id)
+        before, _ = self.desired()
+        before_target, _ = target.desired()
+        if day is None:
+            self.events.remove(stored)
+        else:
+            self._exclude(stored, day)
+        target.events.append(event)
+        # written there before it leaves here, and its state applied last: both may share a device
+        await target.async_save()
+        try:
+            await self._async_changed(before)
+        finally:
+            await target._async_changed(before_target)
+        return event
 
     async def async_save_settings(self, settings: dict[str, Any], name: str | None, apply: bool = True) -> None:
         """Update settings. With apply=False, newly linked entities keep their state

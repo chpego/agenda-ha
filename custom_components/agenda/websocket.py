@@ -306,6 +306,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_save_event,
         ws_delete_event,
         ws_detach,
+        ws_move_event,
         ws_save_settings,
         ws_rename_group,
         ws_duplicate,
@@ -458,6 +459,29 @@ async def ws_detach(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                 # the day moved out of the series keeps the series' actions
                 replacement = _keep_actions(replacement, agenda.event(msg["event_id"]))
         return await agenda.async_detach(msg["event_id"], msg["day"], replacement)
+
+    await _guard(connection, msg, run)
+
+
+@require_editor
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "agenda/event/move",
+        vol.Required("entry_id"): cv.string,
+        vol.Required("event_id"): cv.string,
+        vol.Required("target"): cv.string,  # entry_id of the agenda it goes to
+        vol.Required("event"): dict,
+        vol.Optional("day"): cv.string,  # this day of the series only
+    }
+)
+@websocket_api.async_response
+async def ws_move_event(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    async def run():
+        agenda = _agenda(hass, msg["entry_id"])
+        event = _event_json(EVENT_SCHEMA(msg["event"]))
+        if not connection.user.is_admin:
+            event = _keep_actions(event, agenda.event(msg["event_id"]))
+        return await agenda.async_move_event(msg["event_id"], _agenda(hass, msg["target"]), event, msg.get("day"))
 
     await _guard(connection, msg, run)
 

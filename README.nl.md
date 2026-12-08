@@ -48,6 +48,8 @@ Assistant in het Nederlands staat.
   te maken, en ook dat onthoudt elke browser.
 - Dupliceren, in de instellingen van een agenda, maakt er een kopie van: dezelfde instellingen,
   dezelfde gebeurtenissen, zonder de apparaten, die je daarna kiest.
+- Een gebeurtenis kan naar een andere agenda: kies die agenda bovenaan in de editor van de
+  gebeurtenis, dan verplaatst Opslaan haar daarheen, en Dupliceren kopieert haar.
 - Andere kalenders van Home Assistant (schoolvakanties, een gezinskalender...) vink je in dezelfde
   kolom aan; ze verschijnen gearceerd in week, maand en huis, alleen ter informatie.
 - Een gebeurtenis kan meerdere dagen duren, van de ene datum en tijd tot de andere, herhaald of
