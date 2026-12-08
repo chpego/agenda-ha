@@ -201,7 +201,7 @@ class AgendaCard extends HTMLElement {
     const until = absence.until
       ? `${fmtDay(wm(absence.until), T._lang, { weekday: "short", day: "numeric", month: "short" })} ${wall(wm(absence.until)).slice(11)}`
       : null;
-    return `<div class="away"><ha-icon icon="mdi:home-export-outline"></ha-icon><span>${esc(T.absence_on(until))}</span>
+    return `<div class="away"><ha-icon icon="mdi:home-export-outline"></ha-icon><span>${esc(absence.auto ? T.absence_auto : T.absence_on(until))}</span>
       ${this._canAbsence() ? `<button data-absence-stop>${esc(T.absence_stop)}</button>` : ""}</div>`;
   }
 

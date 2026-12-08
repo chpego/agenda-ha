@@ -54,6 +54,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await shared.async_load()
     hass.data.setdefault(DOMAIN, {"agendas": {}, "shared": shared})
 
+    @callback
+    def _watch(_hass: HomeAssistant) -> None:
+        shared.watcher.start()
+
+    async_at_started(hass, _watch)
+
     async def _core_config_updated(_event: Event) -> None:
         # holidays follow the core country unless one was picked in the panel;
         # sun times follow the home location

@@ -83,7 +83,8 @@ class AbsenceSwitch(SwitchEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         until = self.shared.absence_until()
-        return {"until": until.isoformat() if until else None}
+        auto = bool(self.shared.absence and self.shared.absence.get("auto"))
+        return {"until": until.isoformat() if until else None, "automatic": auto}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.shared.async_check_absence(self._context)

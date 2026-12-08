@@ -323,6 +323,18 @@ Schalter und beide Aktionen den Administratoren vorbehalten, außer die gemeinsa
 erlauben Benutzern, Termine und die Abwesenheit zu bearbeiten; Automatisierungen betrifft das
 nicht.
 
+Er kann auch von selbst starten: in den gemeinsamen Einstellungen nimmt Abwesenheit starten, wenn
+alle gegangen sind eine Zone und eine Dauer. War so lange niemand in der Zone, startet die
+Abwesenheit, und sie endet, sobald jemand zurück ist. Eine Dauer von einem Tag zählt nur Reisen;
+eine kürzere passt zu einer Heizung, die jedem Ausgang folgt, aber dann pausiert mit ihr jede
+Agenda, die dem Abwesenheitsmodus folgt, samt Rollläden und Aktionen. Mit einer größeren Zone als
+dem Zuhause startet ein kurzer Weg in der Nähe nichts, und die Agenden laufen schon auf dem Rückweg
+weiter. Eine von Hand gestartete Abwesenheit endet nie durch eine Rückkehr, und eine von Hand oder
+durch ihr Datum beendete startet erst wieder, wenn jemand zurückgekommen und erneut gegangen ist.
+Alles beruht auf den Personen von Home Assistant und ihren Telefonen: wer zu Hause ist, dessen
+Telefon aber aus oder woanders ist, wird nicht gesehen. Während einer solchen Abwesenheit ist das
+Attribut `automatic` des Schalters wahr.
+
 Eine Agenda, die ihm nicht folgt, kann stattdessen Anwesenheit simulieren (Anwesenheitssimulation,
 in ihren Einstellungen): während einer Abwesenheit verschieben sich ihre Beginn- und Endzeiten
 zufällig um bis zu der gewählten Anzahl Minuten, früher oder später, damit die Lampen nicht jeden

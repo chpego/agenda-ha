@@ -342,6 +342,18 @@ l'allumer démarre une absence jusqu'à ce qu'on l'éteigne. Comme dans le panne
 et les deux actions sont réservés aux administrateurs, sauf si les réglages communs autorisent les
 utilisateurs à modifier les événements et l'absence ; les automatisations ne sont pas concernées.
 
+Il peut aussi démarrer seul : dans les réglages communs, Démarrer l'absence quand tout le monde est
+parti demande une zone et un délai. Quand plus personne n'est dans la zone depuis ce délai,
+l'absence démarre, et elle s'arrête dès que quelqu'un revient. Un délai d'un jour ne compte que les
+voyages ; un délai plus court convient à un chauffage qui suit chaque sortie, mais tous les agendas
+qui suivent le mode absence s'arrêtent alors avec lui, volets et actions compris. Avec une zone plus
+large que la maison, une course à côté ne démarre rien et les agendas reprennent sur le chemin du
+retour. Une absence lancée à la main n'est jamais arrêtée par un retour, et une absence arrêtée à la
+main, ou par sa date, ne redémarre pas avant que quelqu'un soit revenu puis reparti. Tout repose sur
+les personnes de Home Assistant et leurs téléphones : quelqu'un resté à la maison, téléphone éteint
+ou ailleurs, n'est pas vu. Pendant une telle absence, l'attribut `automatic` de l'interrupteur vaut
+vrai.
+
 Un agenda qui ne le suit pas peut simuler une présence (Simulation de présence, dans ses
 réglages) : pendant une absence, ses débuts et ses fins bougent au hasard d'au plus le nombre de
 minutes choisi, avant ou après, pour que les lampes ne s'allument pas chaque jour à la même heure.

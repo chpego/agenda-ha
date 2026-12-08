@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from . import recurrence
 from .const import DOMAIN, SHARED_STORAGE_VERSION
+from .watcher import Watcher
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,7 +77,8 @@ class Shared:
         self.school_calendar: str | None = None
         self.outdoor_sensor: str | None = None  # a sensor or a weather entity
         self._holidays = None
-        # absence mode: {"until": "2026-11-10T18:00" | None} while away, else None
+        # absence mode: {"until": "2026-11-10T18:00" | None} while away, else None; with "auto"
+        # when it started because everyone left
         self.absence: dict[str, Any] | None = None
         self.allow_users = False  # non-admin users may edit events
         self.allow_absence = False  # non-admin users may start and stop the absence
@@ -84,6 +86,7 @@ class Shared:
         self._absence_listeners: list[Callable[[], Any]] = []
         self._holiday_listeners: list[Callable[[], None]] = []
         self._unsub_absence: Callable[[], None] | None = None
+        self.watcher = Watcher(hass, self)
 
     @property
     def effective_country(self) -> str | None:
@@ -97,6 +100,7 @@ class Shared:
         self.school_calendar = data.get("school_calendar")
         self.outdoor_sensor = data.get("outdoor_sensor")
         self.absence = data.get("absence")
+        self.watcher.load(data)
         self.allow_users = bool(data.get("allow_users", False))
         # missing from the store: the events setting covers the absence too
         self.allow_absence = bool(data.get("allow_absence", self.allow_users))
@@ -115,7 +119,7 @@ class Shared:
         for listener in list(self._holiday_listeners):
             listener()
 
-    async def _async_save(self) -> None:
+    async def async_save(self) -> None:
         await self._store.async_save(
             {
                 "holidays": {"country": self.country, "subdiv": self.subdiv},
@@ -124,6 +128,7 @@ class Shared:
                 "absence": self.absence,
                 "allow_users": self.allow_users,
                 "allow_absence": self.allow_absence,
+                **self.watcher.storage(),
             }
         )
 
@@ -144,18 +149,18 @@ class Shared:
             self.allow_users = allow_users
         if allow_absence is not None:
             self.allow_absence = allow_absence
-        await self._async_save()
+        await self.async_save()
         await self.async_rebuild()
 
     async def async_rename_entity(self, old: str, new: str) -> bool:
         """An entity got a new id in Home Assistant; whether it was one of these settings."""
-        if old not in (self.school_calendar, self.outdoor_sensor):
+        if not self.watcher.rename(old, new) and old not in (self.school_calendar, self.outdoor_sensor):
             return False
         if self.school_calendar == old:
             self.school_calendar = new
         if self.outdoor_sensor == old:
             self.outdoor_sensor = new
-        await self._async_save()
+        await self.async_save()
         return True
 
     def sun(self, day: date, which: str) -> datetime | None:
@@ -201,12 +206,17 @@ class Shared:
         self._absence_listeners.append(listener)
         return lambda: self._absence_listeners.remove(listener)
 
-    async def async_set_absence(self, active: bool, until: str | None = None) -> None:
-        """Start (until a local time, or until stopped) or stop the absence mode."""
+    async def async_set_absence(self, active: bool, until: str | None = None, auto: bool = False) -> None:
+        """Start (until a local time, or until stopped) or stop the absence mode. auto: because
+        everyone left, or someone came back."""
         if active and until:
             datetime.fromisoformat(until)
         self.absence = {"until": until or None} if active else None
-        await self._async_save()
+        if not auto:
+            self.watcher.spend()
+        elif self.absence:
+            self.absence["auto"] = True
+        await self.async_save()
         self._watch_absence_end()
         await self._async_absence_changed()
 
@@ -224,19 +234,21 @@ class Shared:
             return
         if until <= dt_util.now():
             self.absence = None
-            self.hass.async_create_task(self._async_save())
+            self.watcher.spend()
+            self.hass.async_create_task(self.async_save())
             return
 
         @callback
         def _ended(_now: datetime) -> None:
             self._unsub_absence = None
             self.absence = None
+            self.watcher.spend()
             self.hass.async_create_task(self._async_end_absence())
 
         self._unsub_absence = async_track_point_in_time(self.hass, _ended, until)
 
     async def _async_end_absence(self) -> None:
-        await self._async_save()
+        await self.async_save()
         await self._async_absence_changed()
 
     async def async_options(self, country: str | None) -> dict[str, Any]:
@@ -320,4 +332,6 @@ class Shared:
             "absence": self.absence,
             "allow_users": self.allow_users,
             "allow_absence": self.allow_absence,
+            "auto_absence": self.watcher.settings,
+            "people": self.watcher.as_dict(),
         }

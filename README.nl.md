@@ -324,6 +324,17 @@ schakelaar en beide acties voorbehouden aan beheerders, tenzij de gedeelde inste
 gebruikers toestaan gebeurtenissen en de afwezigheid te bewerken; automatiseringen vallen daar
 niet onder.
 
+Hij kan ook vanzelf starten: in de gedeelde instellingen neemt De afwezigheid starten als iedereen
+weg is een zone en een duur. Is er zo lang niemand in de zone geweest, dan start de afwezigheid, en
+ze eindigt zodra er iemand terug is. Een duur van een dag telt alleen reizen; een kortere past bij
+verwarming die elk uitstapje volgt, maar dan pauzeert elke agenda die de afwezigheidsmodus volgt
+mee, rolluiken en acties inbegrepen. Met een zone die ruimer is dan thuis start een boodschap in de
+buurt niets en gaan de agenda's al op de terugweg verder. Een met de hand gestarte afwezigheid
+eindigt nooit door een terugkeer, en een die met de hand of door haar datum is beëindigd, start pas
+weer als er iemand is teruggekomen en weer vertrokken. Alles steunt op de personen van Home
+Assistant en hun telefoons: wie thuis is terwijl de telefoon uit staat of elders ligt, wordt niet
+gezien. Tijdens zo'n afwezigheid is het attribuut `automatic` van de schakelaar waar.
+
 Een agenda die hem niet volgt, kan in plaats daarvan aanwezigheid nabootsen
 (Aanwezigheidssimulatie, in haar instellingen): tijdens een afwezigheid verschuiven haar begin- en
 eindtijden willekeurig tot het gekozen aantal minuten, eerder of later, zodat de lampen niet elke

@@ -24,7 +24,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from . import devices, recurrence
+from . import devices, presence, recurrence
 from .const import COPY_OF, DOMAIN, PREHEAT_LIMIT_MAX, PREHEAT_LIMIT_MIN, SIGNAL_UPDATED
 from .manager import MANUAL_HOLDS, Agenda
 from .migration import COLOR, upgrade_repeat
@@ -205,6 +205,14 @@ EVENT_SCHEMA = vol.Schema(
         vol.Optional("end_sun", default=None): SUN_SCHEMA,
         vol.Optional("conditions", default=[]): [CONDITION_SCHEMA],
         vol.Optional("conditions_match"): vol.In(["all", "any"]),
+    }
+)
+
+AUTO_ABSENCE_SCHEMA = vol.Schema(
+    {
+        vol.Required("zone"): cv.entity_domain("zone"),
+        # minutes
+        vol.Required("delay"): vol.All(vol.Coerce(int), vol.Range(min=presence.DELAY_MIN, max=presence.DELAY_MAX)),
     }
 )
 
@@ -633,6 +641,7 @@ async def ws_reset_learning(hass: HomeAssistant, connection: websocket_api.Activ
         # left out by a page from an older version: kept as it is
         vol.Optional("outdoor_sensor"): vol.Any(None, cv.entity_domain(["sensor", "weather"])),
         vol.Optional("allow_absence"): bool,
+        vol.Optional("auto_absence"): vol.Any(None, AUTO_ABSENCE_SCHEMA),
     }
 )
 @websocket_api.async_response
@@ -645,6 +654,8 @@ async def ws_save_shared(hass: HomeAssistant, connection: websocket_api.ActiveCo
             if country not in options["countries"]:
                 raise HomeAssistantError(f"unknown country: {country}")
         outdoor = msg.get("outdoor_sensor", shared.outdoor_sensor)
+        if "auto_absence" in msg:
+            shared.watcher.configure(msg["auto_absence"])
         await shared.async_set(
             country,
             msg["subdiv"],

@@ -316,6 +316,16 @@ absence until it is turned off. As in the panel, the switch and both actions are
 administrators, unless the shared settings let users edit events and the absence; automations
 are not concerned.
 
+It can also start on its own: in the shared settings, Start the absence when everyone has left
+takes a zone and a delay. Once nobody has been in the zone for that long, the absence starts, and it
+ends as soon as someone is back. A delay of a day only counts trips; a shorter one suits heating
+that follows every outing, but then every agenda that follows the absence mode pauses with it,
+shutters and actions included. With a zone wider than home, popping out nearby starts nothing and
+the agendas resume on the way back. An absence started by hand is never ended by a return, and one
+ended by hand, or by its date, does not start again before someone has come back and left. All of
+it relies on the people of Home Assistant and their phones: someone at home whose phone is off or
+elsewhere is not seen. During such an absence, the `automatic` attribute of the switch is true.
+
 An agenda that does not follow it can simulate presence instead (Presence simulation, in its
 settings): during an absence its starts and ends move at random by up to the chosen number of
 minutes, earlier or later, so lights do not go on at the same time every day.
