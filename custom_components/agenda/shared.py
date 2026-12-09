@@ -193,6 +193,10 @@ class Shared:
         """The absence mode, as in the panel: admins, or every user when allowed."""
         await self._async_check(context, self.allow_absence)
 
+    async def async_check_admin(self, context: Context | None) -> None:
+        """What the panel keeps to admins, such as forgetting the learned speeds."""
+        await self._async_check(context, False)
+
     async def _async_check(self, context: Context | None, allowed: bool) -> None:
         # automations and other calls without a user are let through
         if context is None or context.user_id is None or allowed:

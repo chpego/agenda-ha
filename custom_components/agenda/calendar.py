@@ -79,6 +79,7 @@ class AgendaCalendar(AgendaEntity, CalendarEntity):
         return [self._to_event(occ) for occ in self.agenda.occurrences(start_date, end_date)]
 
     async def async_resync(self) -> None:
+        await self._check_editor()
         await self.agenda.async_resync()
 
     async def _check_editor(self) -> None:
@@ -111,4 +112,5 @@ class AgendaCalendar(AgendaEntity, CalendarEntity):
         await self.agenda.async_resume()
 
     async def async_reset_learning(self, climate: str | None = None) -> None:
+        await self.agenda.shared.async_check_admin(self._context)
         self.agenda.reset_learning(climate)
