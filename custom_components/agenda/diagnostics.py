@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
@@ -19,6 +20,9 @@ from .const import DOMAIN
 
 if TYPE_CHECKING:
     from .manager import Agenda
+
+# where people are, from a person or device tracker used in a condition, and who changed a device
+TO_REDACT = {"latitude", "longitude", "gps_accuracy", "user", "user_id"}
 
 
 def _entities_in(value: Any) -> set[str]:
@@ -65,7 +69,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         if domain == DOMAIN and issue_id.startswith(prefix)
     ]
     others = _entities_in([agenda.events, agenda.settings.get("default_state")]) - set(agenda.linked)
-    return {
+    # who is at home now is left out
+    shared = {key: value for key, value in agenda.shared.as_dict().items() if key != "people"}
+    result = {
         **data,
         "now": dt_util.as_local(now).isoformat(),
         "time_zone": str(agenda.tz),
@@ -81,6 +87,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         },
         "devices": {entity_id: _state(hass, entity_id) for entity_id in agenda.linked},
         "other_entities": {entity_id: _state(hass, entity_id) for entity_id in sorted(others)},
-        "shared": agenda.shared.as_dict(),
+        "shared": shared,
         "issues": issues,
     }
+    return async_redact_data(result, TO_REDACT)
