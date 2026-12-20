@@ -314,8 +314,8 @@ De knop bovenaan het paneel of op de dashboardkaart start hem, tot een datum of 
 gestopt; de acties
 `agenda.set_absence` en `agenda.end_absence` doen hetzelfde vanuit een automatisering. Intussen
 houdt elke agenda die hem volgt (een optie in haar instellingen) haar afwezigheidstoestand, of
-anders haar standaardtoestand, en voert ze geen actie uit. Aan het einde keert elke agenda terug
-naar haar programma.
+anders haar standaardtoestand, en begint ze niets: alleen de eindacties van een gebeurtenis die
+eerder begon, worden uitgevoerd. Aan het einde keert elke agenda terug naar haar programma.
 
 De schakelaar `switch.agenda_absence` staat aan tijdens een afwezigheid, met het einde in het
 attribuut `until` (leeg als ze duurt tot ze wordt gestopt): een automatisering kan erop reageren,
@@ -334,6 +334,15 @@ eindigt nooit door een terugkeer, en een die met de hand of door haar datum is b
 weer als er iemand is teruggekomen en weer vertrokken. Alles steunt op de personen van Home
 Assistant en hun telefoons: wie thuis is terwijl de telefoon uit staat of elders ligt, wordt niet
 gezien. Tijdens zo'n afwezigheid is het attribuut `automatic` van de schakelaar waar.
+
+De gedeelde instellingen bepalen ook welke personen meetellen, en elke agenda kan het anders doen,
+met Afwezigheid als iedereen weg is in haar instellingen. Zoals de gedeelde instellingen is de
+standaard. Met Nooit volgt de agenda alleen een met de hand gestarte afwezigheid, wat bij rolluiken
+past. Met Eigen voor deze agenda heeft ze haar eigen zone, duur en personen: een ruime zone geeft
+trage radiatoren de tijd om vóór de thuiskomst op te warmen, en een slaapkamer kan alleen wachten op
+wie er slaapt. Het paneel en de kaart noemen de agenda's die op zichzelf afwezig zijn, elk met een
+knop om dat te beëindigen. De afwezigheid van het huis met de hand starten of beëindigen gaat voor
+op de hunne. Het attribuut `absent` van de sensor Nu zegt of een agenda afwezig is.
 
 Een agenda die hem niet volgt, kan in plaats daarvan aanwezigheid nabootsen
 (Aanwezigheidssimulatie, in haar instellingen): tijdens een afwezigheid verschuiven haar begin- en

@@ -9,6 +9,7 @@ const dialogs = await import(`./agenda-dialogs.js${V}`);
 const { preheatNote } = await import(`./agenda-preheat.js${V}`);
 const groups = await import(`./agenda-groups.js${V}`);
 const pause = await import(`./agenda-pause.js${V}`);
+const { ownAwayHtml } = await import(`./agenda-absence.js${V}`);
 
 const {
   DAY,
@@ -164,6 +165,7 @@ class AgendaPanel extends HTMLElement {
         <div class="pane">
           <div class="bar" data-bar></div>
           <div class="away" data-away hidden></div>
+          <div class="away" data-away-own hidden></div>
           <div class="status" data-status></div>
           <div class="content" data-content><div class="loading"><ha-icon icon="mdi:loading"></ha-icon></div></div>
           <button class="fab" data-new-event hidden><ha-icon icon="mdi:plus"></ha-icon><span></span></button>
@@ -476,8 +478,12 @@ class AgendaPanel extends HTMLElement {
     button?.classList.toggle("on", Boolean(absence));
     if (button) button.hidden = !this._canAbsence();
     box.hidden = !absence;
-    if (!absence) return;
     const T = this.T;
+    const own = (this._data?.agendas || []).filter((a) => a.own_absence);
+    const ownBox = this.shadowRoot.querySelector("[data-away-own]");
+    ownBox.hidden = !own.length;
+    ownBox.innerHTML = own.length ? ownAwayHtml(own, T, this._canAbsence()) : "";
+    if (!absence) return;
     const until = absence.until
       ? `${fmtDay(wm(absence.until), T._lang, { weekday: "short", day: "numeric", month: "short" })} ${wall(wm(absence.until)).slice(11)}`
       : null;
@@ -808,8 +814,9 @@ class AgendaPanel extends HTMLElement {
       const id = el.dataset.select;
       this._hidden = new Set(this._data.agendas.map((a) => a.entry_id).filter((x) => x !== id));
       this._setView("week", false);
-    } else if (hit("[data-absence-stop]")) {
-      await this._try(() => this.ws({ type: "agenda/absence/set", active: false }));
+    } else if ((el = hit("[data-absence-stop]"))) {
+      const one = el.dataset.absenceStop ? { entry_id: el.dataset.absenceStop } : {};
+      await this._try(() => this.ws({ type: "agenda/absence/set", active: false, ...one }));
       await this._load();
     } else if (hit("[data-absence]")) {
       if (!this._canAbsence()) return;

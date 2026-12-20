@@ -201,6 +201,9 @@
     },
     "unknown_country": {
       "message": "Onbekend land: {country}."
+    },
+    "absence_on_its_own": {
+      "message": "De eigen afwezigheid van een agenda begint alleen vanzelf."
     }
   }
 }

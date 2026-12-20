@@ -74,6 +74,20 @@ def in_event(event: MutableMapping[str, Any], old: str, new: str) -> bool:
     return changed
 
 
+def in_presence(watch: MutableMapping[str, Any] | None, old: str, new: str) -> bool:
+    """The zone and the people of an absence that starts on its own."""
+    if not watch:
+        return False
+    changed = False
+    if watch.get("zone") == old:
+        watch["zone"] = new
+        changed = True
+    if old in (watch.get("people") or []):
+        watch["people"] = _swap(watch["people"], old, new)
+        changed = True
+    return changed
+
+
 def in_settings(settings: MutableMapping[str, Any], old: str, new: str) -> bool:
     changed = False
     if old in (settings.get("entities") or []):
@@ -85,4 +99,5 @@ def in_settings(settings: MutableMapping[str, Any], old: str, new: str) -> bool:
     for key in ("default_state", "away_state"):
         changed |= in_state(settings.get(key), old, new)
     changed |= in_conditions(settings, old, new)
+    changed |= in_presence(settings.get("auto_absence"), old, new)
     return changed

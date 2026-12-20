@@ -6,7 +6,8 @@ end of one event from undoing the next one when they are back to back.
 
 An event with conditions takes charge (state and start actions) only while they
 hold; its end actions run only if they held at its start. During the absence
-mode an agenda that follows it keeps its away state and runs no action.
+mode an agenda that follows it keeps its away state and starts no event: the only
+actions are the end ones of an event begun before.
 
 A device changed by hand is left alone until the next change of the agenda, the next
 day, or not at all (setting manual_hold). An override puts the state of an event, or
@@ -35,6 +36,7 @@ from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
     async_track_state_change_event,
+    async_track_time_change,
     async_track_time_interval,
 )
 from homeassistant.helpers.script import Script, async_validate_actions_config
@@ -51,6 +53,7 @@ from .const import (
     CONDITION_WAIT,
     DEFAULT_SETTINGS,
     DOMAIN,
+    KEEP_PAST,
     PALETTE,
     PREHEAT_LIMIT,
     REASON_PREHEAT_CANCEL,
@@ -64,10 +67,13 @@ from .migration import migrate
 from .preheater import Preheater
 from .recurrence import wall
 from .shared import Shared
+from .watcher import AgendaWatcher
 
 _LOGGER = logging.getLogger(__name__)
 
 RUNTIME_STORAGE_VERSION = 1
+# one runtime store per agenda while Home Assistant runs: removing it cancels the write it has pending
+RUNTIME_STORES = f"{DOMAIN}_runtime_stores"
 
 # how long a device changed by hand is left alone
 MANUAL_NEXT_CHANGE = "next_change"
@@ -109,9 +115,10 @@ class Agenda:
             f"{DOMAIN}.{entry.entry_id}",
             minor_version=STORAGE_MINOR_VERSION,
         )
-        self._runtime: Store[dict[str, Any]] = Store(
-            hass, RUNTIME_STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.runtime"
-        )
+        stores: dict[str, Store[dict[str, Any]]] = hass.data.setdefault(RUNTIME_STORES, {})
+        if entry.entry_id not in stores:
+            stores[entry.entry_id] = Store(hass, RUNTIME_STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.runtime")
+        self._runtime = stores[entry.entry_id]
         # state put ahead of the schedule: {"state", "until", "kind", "event_id"}
         self.override: dict[str, Any] | None = None
         self._unsub_holds: Callable[[], None] | None = None
@@ -127,6 +134,7 @@ class Agenda:
         self._unsub_timer: Callable[[], None] | None = None
         self.control = Control(self)
         self.preheater = Preheater(self)
+        self.watcher = AgendaWatcher(self)
         self.run_lock = asyncio.Lock()
         # condition calendars: busy local days, and the span they were read for
         self._calendar_days: dict[str, set[date]] = {}
@@ -140,11 +148,14 @@ class Agenda:
         self._changed: set[str] = set()
         # last real state of each condition entity, and since when it has none (None: it has one)
         self._known: dict[str, tuple[str, datetime | None]] = {}
-        # occurrences their conditions kept out at the start, until their end: no end actions for them
+        # occurrences kept out at the start, by their conditions or an absence, until their end: no
+        # end actions for them
         self._refused: dict[str, datetime] = {}
         self._unsub_wait: Callable[[], None] | None = None
         self._unsub_stop: Callable[[], None] | None = None
         self._unsub_absence: Callable[[], None] | None = None
+        self._was_absent = False
+        self._unsub_prune: Callable[[], None] | None = None
 
     @property
     def entry_id(self) -> str:
@@ -208,6 +219,8 @@ class Agenda:
             if not self.enabled and data.get("resume_at"):
                 self.resume_at = dt_util.parse_datetime(data["resume_at"])
             self.events = data.get("events") or []
+            if self._prune():
+                await self.async_save()
         runtime = await self._runtime.async_load() or {}
         now = dt_util.utcnow()
 
@@ -230,6 +243,7 @@ class Agenda:
             if (end := moment(end)) and end > now:
                 self._refused[key] = end
         self.preheater.load(runtime)
+        self.watcher.load(runtime)
 
     async def async_save(self) -> None:
         data: dict[str, Any] = {"settings": self.settings, "enabled": self.enabled, "events": self.events}
@@ -247,15 +261,30 @@ class Agenda:
             },
             "refused": {key: end.isoformat() for key, end in self._refused.items()},
             **self.preheater.storage(),
+            **self.watcher.storage(),
         }
 
     @callback
-    def _save_runtime(self) -> None:
+    def save_runtime(self) -> None:
         self._runtime.async_delay_save(self.runtime_data, 1)
 
     async def async_remove_storage(self) -> None:
         await self._store.async_remove()
         await self._runtime.async_remove()
+        self.hass.data[RUNTIME_STORES].pop(self.entry_id, None)
+
+    def _prune(self) -> bool:
+        """Forget what has been over for a while (recurrence.prune); True if anything was."""
+        events = recurrence.prune(self.events, dt_util.now().date() - KEEP_PAST)
+        if events == self.events:
+            return False
+        self.events = events
+        return True
+
+    async def _async_prune_daily(self, _now: datetime) -> None:
+        if self._prune():
+            await self.async_save()
+            self._notify()
 
     def context(self, extra: dict[str, set[date]] | None = None) -> recurrence.Context:
         days = self._calendar_days
@@ -309,7 +338,11 @@ class Agenda:
         return state.state if state else None
 
     def absent(self, at: datetime | None = None) -> bool:
-        return bool(self.settings.get("follow_absence", True)) and self.shared.absent_at(at or dt_util.utcnow())
+        if not self.settings.get("follow_absence", True):
+            return False
+        # its own zone and people, or never unless someone says so
+        own = "auto_absence" in self.settings
+        return self.watcher.away or self.shared.absent_at(at or dt_util.utcnow(), auto=not own)
 
     def desired(
         self, at: datetime | None = None, override: bool = True
@@ -341,9 +374,13 @@ class Agenda:
         self.preheater.start()
         self._schedule_holds()
         self._schedule_resume()
+        self._was_absent = self.absent()
         self._unsub_absence = self.shared.async_on_absence_change(self.async_absence_changed)
+        self.shared.watchers.append(self.watcher)
+        self.watcher.attach()
         # the last states of the condition entities are written once, when Home Assistant stops
         self._unsub_stop = self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._on_ha_stop)
+        self._unsub_prune = async_track_time_change(self.hass, self._async_prune_daily, hour=4, minute=0, second=0)
 
     @callback
     def _on_ha_stop(self, _event: Event) -> None:
@@ -355,7 +392,7 @@ class Agenda:
             self._unsub_stop()
             self._unsub_stop = None
             if self._known:
-                self._save_runtime()
+                self.save_runtime()
         if self._unsub_timer:
             self._unsub_timer()
             self._unsub_timer = None
@@ -363,6 +400,9 @@ class Agenda:
         self._untrack_conditions()
         self.control.stop()
         self.preheater.stop()
+        self.watcher.detach()
+        if self.watcher in self.shared.watchers:
+            self.shared.watchers.remove(self.watcher)
         if self._unsub_holds:
             self._unsub_holds()
             self._unsub_holds = None
@@ -372,6 +412,9 @@ class Agenda:
         if self._unsub_resume:
             self._unsub_resume()
             self._unsub_resume = None
+        if self._unsub_prune:
+            self._unsub_prune()
+            self._unsub_prune = None
 
     @callback
     def _schedule_resume(self) -> None:
@@ -437,23 +480,24 @@ class Agenda:
         expired = self.override is not None and self.override["until"] <= until
         if expired:
             self.override = None
-            self._save_runtime()
+            self.save_runtime()
         occs = self.occurrences(since, until + timedelta(seconds=1))
         ended = sorted((o for o in occs if since < o.end <= until), key=lambda o: o.end)
         starting = sorted((o for o in occs if since < o.start <= until), key=lambda o: o.start)
-        started = [o for o in starting if self.conditions_hold(self.event(o.event_id))]
+        absent = self.absent()
+        started = [o for o in starting if not absent and self.conditions_hold(self.event(o.event_id))]
         refused = {self._occ_key(o): o.end for o in starting if o not in started}
         if refused or any(end <= since for end in self._refused.values()):
             self._refused = {key: end for key, end in self._refused.items() if end > since} | refused
-            self._save_runtime()
+            self.save_runtime()
         self._notify()
-        if not self.enabled or self.absent() or not (ended or started or expired):
+        if not self.enabled or not (ended or started or expired):
             return
         async with self.run_lock:
             for occ in ended:
                 if self._refused.pop(self._occ_key(occ), None) is None:
                     await self._async_run_actions(occ, "end")
-            if self.linked:
+            if self.linked and not absent:
                 # resend the state when an event starts, to override manual changes
                 force = expired or any(self.event(o.event_id).get("state") for o in started)
                 await self.async_apply_state(force=force, reason="schedule")
@@ -504,7 +548,7 @@ class Agenda:
         """
         if reason in TAKE_BACK and self.control.holds:
             self.control.holds.clear()
-            self._save_runtime()
+            self.save_runtime()
             self._schedule_holds()
         if not self.linked or not self.enabled:
             return
@@ -538,7 +582,7 @@ class Agenda:
             until = self.next_change
         self.control.holds[entity_id] = dt_util.as_utc(until) if until else None
         _LOGGER.info("Agenda %s: %s changed by hand, left alone until %s", self.name, entity_id, until or "resumed")
-        self._save_runtime()
+        self.save_runtime()
         self._schedule_holds()
         self._notify()
 
@@ -547,7 +591,7 @@ class Agenda:
         """A device changed by hand is back to the agenda's state."""
         if entity_id in self.control.holds:
             del self.control.holds[entity_id]
-            self._save_runtime()
+            self.save_runtime()
             self._schedule_holds()
             self._notify()
 
@@ -586,7 +630,7 @@ class Agenda:
             ended = list(due)
         for entity_id in ended:
             del self.control.holds[entity_id]
-        self._save_runtime()
+        self.save_runtime()
         self._schedule_holds()
         if not ended:
             self._notify()
@@ -604,7 +648,7 @@ class Agenda:
         self._notify()
 
     async def _async_overridden(self) -> None:
-        self._save_runtime()
+        self.save_runtime()
         self._last = dt_util.utcnow()
         self._schedule()
         async with self.run_lock:
@@ -672,7 +716,7 @@ class Agenda:
     async def async_resume(self) -> None:
         """Back to the schedule: no override, no device left alone."""
         self.override = None
-        self._save_runtime()
+        self.save_runtime()
         self._last = dt_util.utcnow()
         self._schedule()
         async with self.run_lock:
@@ -967,7 +1011,7 @@ class Agenda:
         self.settings.update(settings)
         if name and name != self.entry.title:
             self.hass.config_entries.async_update_entry(self.entry, title=name)
-        for key, off in (("presence_jitter", 0), ("all_day_header", False), ("group", "")):
+        for key, off in (("presence_jitter", 0), ("all_day_header", False), ("group", ""), ("auto_absence", None)):
             # off is not stored either
             if key in settings and settings[key] == off:
                 del settings[key]
@@ -986,7 +1030,7 @@ class Agenda:
             self.settings.pop("manual_hold", None)
         if settings.get("manual_hold") in (MANUAL_NEVER, MANUAL_UNDO) and self.control.holds:
             self.control.holds.clear()
-            self._save_runtime()
+            self.save_runtime()
             self._schedule_holds()
         for key, unset in (("preheat", False), ("preheat_max_minutes", PREHEAT_LIMIT), ("temperature_sensor", None)):
             # nor is this, and it only means something on thermostats
@@ -997,6 +1041,8 @@ class Agenda:
             self.control.track()
             before = {"force": True}  # newly linked entities must get the state
         self.preheater.sync()
+        self.watcher.sync()
+        self._was_absent = self.absent()
         if not apply:
             before, _ = self.desired()
             self.control.assume(before)
@@ -1054,9 +1100,10 @@ class Agenda:
         _LOGGER.info("Agenda %s: %s renamed %s", self.name, old, new)
         if stored:
             await self.async_save()
-        self._save_runtime()
+        self.save_runtime()
         self.control.track()
         self.preheater.sync()
+        self.watcher.sync()
         self._track_calendars()
         self._track_conditions()
         self._notify()
@@ -1150,12 +1197,23 @@ class Agenda:
         self._notify()
 
     async def async_absence_changed(self) -> None:
-        """The absence mode started or ended: reschedule and apply the state."""
+        """The absence started or ended, here or in the whole house: reschedule, and apply the
+        state if this agenda is concerned."""
+        was, self._was_absent = self._was_absent, self.absent()
+        if self._was_absent == was and not self.settings.get("presence_jitter"):
+            self._schedule()
+            self._notify()
+            return
         self._last = dt_util.utcnow()
         self._schedule()
         async with self.run_lock:
             await self.async_apply_state(force=True, reason="absence")
         self._notify()
+
+    async def async_end_absence(self) -> None:
+        """End the absence this agenda started on its own."""
+        self.watcher.spend()
+        await self.async_absence_changed()
 
     def _named(self, name: str | None) -> list[dict[str, Any]]:
         """Events with this name (case insensitive), or all events without a name."""
@@ -1217,7 +1275,7 @@ class Agenda:
     @callback
     def preheat_changed(self, save: bool = True) -> None:
         if save:
-            self._save_runtime()
+            self.save_runtime()
         self._notify()
 
     def reset_learning(self, entity_id: str | None = None) -> None:
@@ -1269,6 +1327,9 @@ class Agenda:
             "state": state,
             "state_event": occ.event_id if occ else None,
             "absent": self.absent(now),
+            # away on its own, not with the house; and who is in its zone
+            "own_absence": self.watcher.away,
+            "people": self.watcher.as_dict(),
             "agenda_entities": self.agenda_entities(),
             "override": (
                 {**self.override, "until": wall(self.override["until"], self.tz)}

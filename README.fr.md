@@ -333,8 +333,8 @@ Le bouton en haut du panneau, ou de la carte de tableau de bord, le démarre, ju
 jusqu'à ce qu'on l'arrête ; les actions `agenda.set_absence` et `agenda.end_absence` font de même
 depuis une automatisation.
 Pendant ce temps, chaque agenda qui le suit (une option de ses réglages) garde son état d'absence,
-ou à défaut son état par défaut, et ne lance aucune action. À la fin, chaque agenda reprend son
-programme.
+ou à défaut son état par défaut, et ne commence rien : les seules actions lancées sont celles de
+fin d'un événement commencé avant. À la fin, chaque agenda reprend son programme.
 
 L'interrupteur `switch.agenda_absence` est allumé pendant une absence, avec sa fin dans l'attribut
 `until` (vide quand elle dure jusqu'à ce qu'on l'arrête) : une automatisation peut y réagir, et
@@ -353,6 +353,15 @@ main, ou par sa date, ne redémarre pas avant que quelqu'un soit revenu puis rep
 les personnes de Home Assistant et leurs téléphones : quelqu'un resté à la maison, téléphone éteint
 ou ailleurs, n'est pas vu. Pendant une telle absence, l'attribut `automatic` de l'interrupteur vaut
 vrai.
+
+Les réglages communs disent aussi quelles personnes comptent, et chaque agenda peut faire à sa façon,
+avec Absence quand tout le monde est parti dans ses réglages. Comme les réglages communs est le
+choix de départ. Avec Jamais, l'agenda ne suit que l'absence lancée à la main, ce qui convient aux
+volets. Avec Propre à cet agenda, il a sa zone, son délai et ses personnes : une grande zone laisse à
+des radiateurs lents le temps de chauffer avant l'arrivée, et une chambre peut n'attendre que la
+personne qui y dort. Le panneau et la carte nomment les agendas en absence de leur côté, chacun avec
+un bouton pour la terminer. Lancer ou terminer à la main l'absence de la maison prend le pas sur la
+leur. L'attribut `absent` du capteur En ce moment dit si un agenda est en absence.
 
 Un agenda qui ne le suit pas peut simuler une présence (Simulation de présence, dans ses
 réglages) : pendant une absence, ses débuts et ses fins bougent au hasard d'au plus le nombre de

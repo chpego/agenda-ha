@@ -307,8 +307,9 @@ has none; an entity that becomes unavailable first keeps its last value for ten 
 The button at the top of the panel, or of the dashboard card, starts it, until a date or until it
 is stopped; the actions `agenda.set_absence` and `agenda.end_absence` do the same from an
 automation. Meanwhile each agenda
-that follows it (an option in its settings) keeps its away state, or its default state, and runs
-no action. At the end every agenda goes back to its schedule.
+that follows it (an option in its settings) keeps its away state, or its default state, and starts
+nothing: the only actions are the end actions of an event that began before. At the end every agenda
+goes back to its schedule.
 
 The switch `switch.agenda_absence` is on during an absence, with its end in the `until` attribute
 (empty when it lasts until stopped): an automation can react to it, and turning it on starts an
@@ -325,6 +326,14 @@ the agendas resume on the way back. An absence started by hand is never ended by
 ended by hand, or by its date, does not start again before someone has come back and left. All of
 it relies on the people of Home Assistant and their phones: someone at home whose phone is off or
 elsewhere is not seen. During such an absence, the `automatic` attribute of the switch is true.
+
+The shared settings also tell which people count, and each agenda can go its own way, with Absence
+when everyone has left in its settings. As the shared settings is the default. With Never, the
+agenda only follows an absence started by hand, which suits shutters. With Its own, it has a zone, a
+delay and people to itself: a large zone gives slow radiators time to warm up before anyone is home,
+and a bedroom can wait for the one who sleeps there. The panel and the card name the agendas away on
+their own, each with a button to end it. Starting or ending the absence of the house by hand takes
+over from theirs. The `absent` attribute of the Now sensor tells whether an agenda is away.
 
 An agenda that does not follow it can simulate presence instead (Presence simulation, in its
 settings): during an absence its starts and ends move at random by up to the chosen number of

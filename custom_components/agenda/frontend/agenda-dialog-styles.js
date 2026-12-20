@@ -23,7 +23,7 @@ export const DIALOG_STYLES = `
   .xcal-row .dot { margin-left: 4px; }
   .grow { flex: 1; }
   .foot-end { display: flex; gap: 8px; margin-left: auto; }
-  .shared-f { display: flex; flex-direction: column; gap: 12px; }
+  .shared-f, [data-sec="absence"] { display: flex; flex-direction: column; gap: 12px; }
   .fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .fld > span { font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--secondary-text-color); }
   .fld > span em { text-transform: none; font-weight: 400; font-style: normal; color: var(--primary-color); }

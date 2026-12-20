@@ -259,6 +259,34 @@ def day_event(name: str, days: Iterable[date]) -> dict[str, Any]:
     }
 
 
+def prune(events: list[dict[str, Any]], before: date) -> list[dict[str, Any]]:
+    """The events without what was over before this day: one-off events, and the days a
+    series left out or added. A series that ended stays, to be extended."""
+    kept: list[dict[str, Any]] = []
+    for event in events:
+        repeat = event.get("repeat") or {}
+        try:
+            _, duration = bounds(event)
+            # an occurrence starting before this day was over, sun anchors included
+            limit = before - timedelta(days=duration.days + 3)
+            if repeat.get("freq", FREQ_NONE) == FREQ_NONE:
+                first = parse_point(event["start"]).date()
+                if first < limit and all(date.fromisoformat(day) < limit for day in repeat.get("include") or []):
+                    continue
+            lists = {
+                key: [day for day in repeat[key] if date.fromisoformat(day) >= limit]
+                for key in ("exclude", "include")
+                if repeat.get(key)
+            }
+        except (KeyError, TypeError, ValueError):
+            kept.append(event)
+            continue
+        if any(lists[key] != repeat[key] for key in lists):
+            event = {**event, "repeat": {**repeat, **lists}}
+        kept.append(event)
+    return kept
+
+
 def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 

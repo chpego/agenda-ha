@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from . import recurrence
 from .const import DOMAIN, SHARED_STORAGE_VERSION
-from .watcher import Watcher
+from .watcher import HouseWatcher, Watcher
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,7 +86,9 @@ class Shared:
         self._absence_listeners: list[Callable[[], Any]] = []
         self._holiday_listeners: list[Callable[[], None]] = []
         self._unsub_absence: Callable[[], None] | None = None
-        self.watcher = Watcher(hass, self)
+        self.watcher = HouseWatcher(hass, self)
+        # with those of the agendas away on their own
+        self.watchers: list[Watcher] = [self.watcher]
 
     @property
     def effective_country(self) -> str | None:
@@ -179,8 +181,9 @@ class Shared:
             return None
         return datetime.fromisoformat(self.absence["until"]).replace(tzinfo=dt_util.get_default_time_zone())
 
-    def absent_at(self, at: datetime) -> bool:
-        if self.absence is None:
+    def absent_at(self, at: datetime, auto: bool = True) -> bool:
+        """Whether the house is away then; without auto, only when someone said so."""
+        if self.absence is None or (self.absence.get("auto") and not auto):
             return False
         until = self.absence_until()
         return until is None or at < until
@@ -217,12 +220,24 @@ class Shared:
             datetime.fromisoformat(until)
         self.absence = {"until": until or None} if active else None
         if not auto:
-            self.watcher.spend()
+            self._spend()
         elif self.absence:
             self.absence["auto"] = True
         await self.async_save()
         self._watch_absence_end()
         await self._async_absence_changed()
+
+    async def async_watch(self, settings: dict[str, Any] | None) -> None:
+        """New settings for the absence that starts on its own, for the caller to save."""
+        self.watcher.configure(settings)
+        if self.absence:
+            # it may count as started by hand now, for every agenda
+            await self._async_absence_changed()
+
+    @callback
+    def _spend(self) -> None:
+        for watcher in self.watchers:
+            watcher.spend()
 
     async def _async_absence_changed(self) -> None:
         for listener in list(self._absence_listeners):
@@ -238,7 +253,7 @@ class Shared:
             return
         if until <= dt_util.now():
             self.absence = None
-            self.watcher.spend()
+            self._spend()
             self.hass.async_create_task(self.async_save())
             return
 
@@ -246,7 +261,7 @@ class Shared:
         def _ended(_now: datetime) -> None:
             self._unsub_absence = None
             self.absence = None
-            self.watcher.spend()
+            self._spend()
             self.hass.async_create_task(self._async_end_absence())
 
         self._unsub_absence = async_track_point_in_time(self.hass, _ended, until)

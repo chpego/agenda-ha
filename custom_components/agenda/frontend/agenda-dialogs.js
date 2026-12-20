@@ -32,6 +32,7 @@ const kinds = await import(`./agenda-kinds.js${V}`);
 export const { DIALOG_STYLES } = await import(`./agenda-dialog-styles.js${V}`);
 const { preheatSection, preheatSettings } = await import(`./agenda-preheat.js${V}`);
 const { sharedFields } = await import(`./agenda-shared.js${V}`);
+const away = await import(`./agenda-absence.js${V}`);
 const conds = await import(`./agenda-conditions.js${V}`);
 const {
   areEventTimesValid,
@@ -1107,6 +1108,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
   let filter = "";
   cfg.follow_absence = cfg.follow_absence !== false;
   cfg.away_state = cfg.away_state ?? null;
+  const watch = away.formAgendaWatch(cfg, shared);
   cfg.conditions = conds.formConditions(cfg.conditions);
   const dlg = new Dialog(host, { title: `${T.settings} · ${agenda.name}`, wide: true });
 
@@ -1278,7 +1280,8 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
               <div class="row tight"><input type="number" class="inp num" min="0" max="60" step="5" data-jitter value="${Number(cfg.presence_jitter) || 0}"> min</div>
               <p class="hint">${esc(T.presence_hint)}</p></label>`
           : "";
-      sec.innerHTML = `<label class="tgl"><input type="checkbox" data-follow ${cfg.follow_absence ? "checked" : ""}><span></span>${esc(T.follow_absence)}</label>${picker}${presence}`;
+      sec.innerHTML = `<label class="tgl"><input type="checkbox" data-follow ${cfg.follow_absence ? "checked" : ""}><span></span>${esc(T.follow_absence)}</label>${picker}${presence}${cfg.follow_absence ? away.agendaWatchFields(hass, watch, { agenda, shared, T }) : ""}`;
+      away.bindAgendaWatch(sec, hass, watch, sections.absence);
       sec.querySelector("[data-jitter]")?.addEventListener("change", (x) => {
         cfg.presence_jitter = Math.max(0, Math.min(60, Math.round(Number(x.target.value) || 0)));
       });
@@ -1330,6 +1333,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
         manual_hold: cfg.manual_hold || "next_change",
         presence_jitter: cfg.kind === "none" || cfg.follow_absence ? 0 : Number(cfg.presence_jitter) || 0,
         follow_absence: !!cfg.follow_absence,
+        auto_absence: cfg.follow_absence ? away.storedAgendaWatch(watch) : null,
         away_state: cfg.kind === "none" ? null : (cfg.away_state ?? null),
         all_day_header: !!cfg.all_day_header,
         ...preheatSettings(cfg),

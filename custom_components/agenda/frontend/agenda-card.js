@@ -31,6 +31,7 @@ const int = (value, min, max) => {
 const V = new URL(import.meta.url).search;
 const lib = await import(`./agenda-lib.js${V}`);
 const views = await import(`./agenda-views.js${V}`);
+const { ownAwayHtml } = await import(`./agenda-absence.js${V}`);
 
 const { DAY, dayOf, esc, fmtDay, loadHaComponents, mondayOf, nowWall, wall, wallDate, wm, texts } = lib;
 
@@ -196,13 +197,16 @@ class AgendaCard extends HTMLElement {
   }
 
   _awayHtml(T) {
+    if (this._config.absence === false) return "";
+    const own = this._agendas().filter((a) => a.own_absence);
+    const ownHtml = own.length ? `<div class="away">${ownAwayHtml(own, T, this._canAbsence())}</div>` : "";
     const absence = this._data?.shared?.absence;
-    if (!absence || this._config.absence === false) return "";
+    if (!absence) return ownHtml;
     const until = absence.until
       ? `${fmtDay(wm(absence.until), T._lang, { weekday: "short", day: "numeric", month: "short" })} ${wall(wm(absence.until)).slice(11)}`
       : null;
     return `<div class="away"><ha-icon icon="mdi:home-export-outline"></ha-icon><span>${esc(absence.auto ? T.absence_auto : T.absence_on(until))}</span>
-      ${this._canAbsence() ? `<button data-absence-stop>${esc(T.absence_stop)}</button>` : ""}</div>`;
+      ${this._canAbsence() ? `<button data-absence-stop>${esc(T.absence_stop)}</button>` : ""}</div>${ownHtml}`;
   }
 
   _render() {
@@ -283,9 +287,11 @@ class AgendaCard extends HTMLElement {
         .finally(() => this._load());
       return;
     }
-    if (e.target.closest("[data-absence-stop]")) {
+    const stop = e.target.closest("[data-absence-stop]");
+    if (stop) {
+      const one = stop.dataset.absenceStop ? { entry_id: stop.dataset.absenceStop } : {};
       await lib
-        .callWS(this._hass, { type: "agenda/absence/set", active: false })
+        .callWS(this._hass, { type: "agenda/absence/set", active: false, ...one })
         .catch((err) => (this._error = err.message || String(err)));
       this._load();
       return;

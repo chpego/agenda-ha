@@ -208,12 +208,24 @@ EVENT_SCHEMA = vol.Schema(
     }
 )
 
-AUTO_ABSENCE_SCHEMA = vol.Schema(
-    {
-        vol.Required("zone"): cv.entity_domain("zone"),
-        # minutes
-        vol.Required("delay"): vol.All(vol.Coerce(int), vol.Range(min=presence.DELAY_MIN, max=presence.DELAY_MAX)),
-    }
+
+def _drop_everyone(watch: dict[str, Any]) -> dict[str, Any]:
+    if not watch.get("people"):
+        watch.pop("people", None)
+    return watch
+
+
+AUTO_ABSENCE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required("zone"): cv.entity_domain("zone"),
+            # minutes
+            vol.Required("delay"): vol.All(vol.Coerce(int), vol.Range(min=presence.DELAY_MIN, max=presence.DELAY_MAX)),
+            # everyone when left out
+            vol.Optional("people"): [cv.entity_domain("person")],
+        }
+    ),
+    _drop_everyone,
 )
 
 # a group of agendas is only a name they share; "" for none
@@ -229,6 +241,8 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("default_state"): STATE_SCHEMA,
         vol.Optional("resync_on_start"): bool,
         vol.Optional("follow_absence"): bool,
+        # when everyone has left: as the house (None), never (False), or on its own
+        vol.Optional("auto_absence"): vol.Any(None, False, AUTO_ABSENCE_SCHEMA),
         vol.Optional("away_state"): STATE_SCHEMA,
         vol.Optional("manual_hold"): vol.In(MANUAL_HOLDS),
         vol.Optional("presence_jitter"): vol.All(vol.Coerce(int), vol.Range(min=0, max=60)),
@@ -680,7 +694,7 @@ async def ws_save_shared(hass: HomeAssistant, connection: websocket_api.ActiveCo
                 )
         outdoor = msg.get("outdoor_sensor", shared.outdoor_sensor)
         if "auto_absence" in msg:
-            shared.watcher.configure(msg["auto_absence"])
+            await shared.async_watch(msg["auto_absence"])
         await shared.async_set(
             country,
             msg["subdiv"],
@@ -710,8 +724,18 @@ def ws_sun(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg:
         vol.Required("type"): "agenda/absence/set",
         vol.Required("active"): bool,
         vol.Optional("until", default=None): vol.Any(None, cv.string),  # local "2026-11-10T18:00"
+        # an agenda away on its own, which can only be ended
+        vol.Optional("entry_id"): cv.string,
     }
 )
 @websocket_api.async_response
 async def ws_set_absence(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    await _guard(connection, msg, lambda: _shared(hass).async_set_absence(msg["active"], msg["until"]))
+    async def run():
+        if "entry_id" not in msg:
+            await _shared(hass).async_set_absence(msg["active"], msg["until"])
+        elif msg["active"]:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="absence_on_its_own")
+        else:
+            await _agenda(hass, msg["entry_id"]).async_end_absence()
+
+    await _guard(connection, msg, run)

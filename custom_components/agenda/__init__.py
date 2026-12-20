@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
+import re
 
 import voluptuous as vol
 
@@ -17,6 +19,7 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.start import async_at_started
+from homeassistant.helpers.storage import STORAGE_DIR, Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
@@ -43,6 +46,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 
+# the files of an agenda in .storage, named after its entry
+AGENDA_FILE = re.compile(rf"{DOMAIN}\.([0-9A-Z]{{26}})(\.runtime)?")
+
 
 def _frontend_version(version: str) -> str:
     """Cache-busting suffix for the panel and card URLs."""
@@ -50,16 +56,30 @@ def _frontend_version(version: str) -> str:
     return f"{version}-{int(newest)}"
 
 
+def _agenda_files(folder: str) -> list[str]:
+    try:
+        return [name for name in os.listdir(folder) if AGENDA_FILE.fullmatch(name)]
+    except OSError:
+        return []
+
+
+async def _async_remove_orphans(hass: HomeAssistant) -> None:
+    """Files of agendas deleted while one of their writes was still pending."""
+    entries = {entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)}
+    for name in await hass.async_add_executor_job(_agenda_files, hass.config.path(STORAGE_DIR)):
+        match = AGENDA_FILE.fullmatch(name)
+        if match and match.group(1) not in entries:
+            await Store(hass, 1, name).async_remove()
+            _LOGGER.info("Removed %s, left by a deleted agenda", name)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     shared = Shared(hass)
     await shared.async_load()
+    await _async_remove_orphans(hass)
     hass.data.setdefault(DOMAIN, {"agendas": {}, "shared": shared})
 
-    @callback
-    def _watch(_hass: HomeAssistant) -> None:
-        shared.watcher.start()
-
-    async_at_started(hass, _watch)
+    shared.watcher.attach()
 
     async def _core_config_updated(_event: Event) -> None:
         # holidays follow the core country unless one was picked in the panel;

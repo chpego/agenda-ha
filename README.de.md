@@ -313,8 +313,8 @@ Der Knopf oben im Panel oder auf der Dashboard-Karte startet ihn, bis zu einem D
 beendet wird; die Aktionen
 `agenda.set_absence` und `agenda.end_absence` tun dasselbe aus einer Automatisierung. In dieser Zeit
 behält jede Agenda, die ihm folgt (eine Option in ihren Einstellungen), ihren Abwesenheitszustand
-oder sonst ihren Standardzustand und führt keine Aktion aus. Am Ende kehrt jede Agenda zu ihrem
-Programm zurück.
+oder sonst ihren Standardzustand und beginnt nichts: ausgeführt werden nur die Endaktionen eines
+Termins, der vorher begonnen hat. Am Ende kehrt jede Agenda zu ihrem Programm zurück.
 
 Der Schalter `switch.agenda_absence` ist während einer Abwesenheit an, mit ihrem Ende im Attribut
 `until` (leer, wenn sie bis zum Beenden dauert): eine Automatisierung kann darauf reagieren, und
@@ -334,6 +334,16 @@ durch ihr Datum beendete startet erst wieder, wenn jemand zurückgekommen und er
 Alles beruht auf den Personen von Home Assistant und ihren Telefonen: wer zu Hause ist, dessen
 Telefon aber aus oder woanders ist, wird nicht gesehen. Während einer solchen Abwesenheit ist das
 Attribut `automatic` des Schalters wahr.
+
+Die gemeinsamen Einstellungen legen auch fest, welche Personen zählen, und jede Agenda kann es anders
+halten, mit Abwesenheit, wenn alle gegangen sind in ihren Einstellungen. Voreingestellt ist Wie die
+gemeinsamen Einstellungen. Mit Nie folgt die Agenda nur einer von Hand gestarteten Abwesenheit, was
+zu Rollläden passt. Mit Eigene für diese Agenda hat sie ihre eigene Zone, Dauer und Personen: eine
+große Zone lässt trägen Heizkörpern Zeit, vor der Ankunft zu heizen, und ein Schlafzimmer kann nur
+auf die Person warten, die dort schläft. Panel und Karte nennen die Agenden, die für sich abwesend
+sind, jede mit einem Knopf zum Beenden. Die Abwesenheit des Hauses von Hand zu starten oder zu
+beenden hat Vorrang vor ihrer. Das Attribut `absent` des Sensors Jetzt sagt, ob eine Agenda
+abwesend ist.
 
 Eine Agenda, die ihm nicht folgt, kann stattdessen Anwesenheit simulieren (Anwesenheitssimulation,
 in ihren Einstellungen): während einer Abwesenheit verschieben sich ihre Beginn- und Endzeiten
